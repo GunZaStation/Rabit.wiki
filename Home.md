@@ -22,7 +22,7 @@
            └── docs/***
     ```
     
-    - example: `[{feat/ refactor/ docs/ test/...}]#{이슈번호}`
+    - example: `{feat/ refactor/ docs/ test/...}#{이슈번호}`
 
 # Tech Stack
 - Swift Package Manager
