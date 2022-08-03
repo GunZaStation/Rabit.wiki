@@ -1,5 +1,8 @@
-## Tech Stack
-Swift Package Manager
-RxSwift, RxCocoa
-Realm, Moya
-Snapkit
+## Library
+- RxSwift, RxCocoa
+- SnapKit
+- Realm
+- Moya (예정)
+
+## Dependency Manager
+- CocoaPods
