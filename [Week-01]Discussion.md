@@ -32,4 +32,8 @@
     따라서 각각의 Tab을 담당하는 Coordinator의 네비게이션 컨트롤러는 직접 생성하도록 하는게 맞다고 판단했음.
     (예를 들어, 화면의 버튼이 터치된 입력을 VC가 받고, 이를 최상위 코디네이터가 받아서 다른 자식 코디네이터로 화면 전환이 필요할 수도 있음)
 
+- **TabBar의 각 Tab을 담당하는 코디네이터의 start()에서도 `navigationController.pushViewController`를 해야할까?**
+  - 애플 공식 문서를 참고해보니, [setViewControllers](https://developer.apple.com/documentation/uikit/uinavigationcontroller/1621861-setviewcontrollers) 메서드는 네비게이션 컨트롤러가 관리하고 있는 VC를 설정해주는 메서드라고 함.
+    
+    따라서 push보다는 set이 더 적절한 메서드가 아닐까 생각이 됨.
 ---
