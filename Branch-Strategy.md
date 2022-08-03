@@ -3,12 +3,12 @@
 ```
 main
   └── dev
-       ├── feat/#n		
-       ├── refactor/#n
-       └── test/#n
+       ├── feat/***		
+       ├── refactor/***
+       └── test/***
 ``` 
 
-- example: `feat/#1`
+- example: `feat/homeViewController`
 
 ### 각 브랜치 설명
 - `main`: 배포 가능한 상태의 최종 버전 브랜치
