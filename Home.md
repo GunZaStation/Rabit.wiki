@@ -13,16 +13,15 @@
     - 한글로 작성하도록 한다
 
 # 브랜칭 전략
-    
-    ```
+```
     main (Origin, Remote Repo? branch?)
       └── dev (Branch)
            ├── feat/***		// 예시
            └── refactor/***
            └── docs/***
-    ```
-    
-    - example: `{feat/ refactor/ docs/ test/...}#{이슈번호}`
+``` 
+
+- example: `{feat/ refactor/ docs/ test/...}#{이슈번호}`
 
 # Tech Stack
 - Swift Package Manager
