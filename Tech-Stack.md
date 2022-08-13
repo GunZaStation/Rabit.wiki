@@ -1,3 +1,7 @@
+## Environment
+- Swift5, iOS 13+
+- XCode13
+
 ## Library
 - RxSwift, RxCocoa
 - SnapKit
@@ -5,4 +9,4 @@
 - Moya (예정)
 
 ## Dependency Manager
-- CocoaPods
+- Swift Package Manager
