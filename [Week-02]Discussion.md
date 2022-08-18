@@ -1,4 +1,4 @@
-## 220811 회의록📝
+## 220811 회의록 📝
 ### 논의해볼 내용 정리
 - UICollectionReusableView의 identifier이라는 static 속성을 extension으로 추가하자.
 - **통일성**을 위해 CollectionViewCell, CollectionReusableView(Header)의 크기를 지정하는 방식을 서로 비교해보고 공통으로 사용할 방식을 도출하자
