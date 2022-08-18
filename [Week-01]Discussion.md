@@ -95,7 +95,7 @@
 
 - 사실상 중복되기 때문에 AppCoordinator에 MainCoordinator의 기능을 합치는 것이 나아보임
 
-## 담주 화까지 어떤거 할 계획?
+## 다음주 화요일까지의 계획
 
 - 오늘까지 하던 리스트 화면 완성
 - RxDataSource, RxSwift 사용한 부분 학습
