@@ -73,8 +73,9 @@ final class GoalCoordinator: Coordinator, GoalNavigation {
 }
 
 ```
+---
 
-## 220817 회의록📝
+## 220817 회의록 📝
 ### 회의내용
 #### 1. Repository에서 Observable을 반환하는 방식
 - **Single** 타입을 사용해서 Observable 기반 타입을 리턴하는 메소드 형식으로 구현하면 될듯함.
