@@ -6,6 +6,6 @@
 - Discussion Record
   |주차|링크|
   |---|---|
-  |1주차|xx|
-  |2주차|xx|
-  |3주차|xx|
+  |1주차|[[Week 01]](https://github.com/GunZaStation/Rabit/wiki/%5BWeek-01%5DDiscussion)|
+  |2주차|[[Week 02]](https://github.com/GunZaStation/Rabit/wiki/%5BWeek-02%5DDiscussion)|
+  |3주차|[[Week 03]](https://github.com/GunZaStation/Rabit/wiki/%5BWeek-03%5DDiscussion)|
