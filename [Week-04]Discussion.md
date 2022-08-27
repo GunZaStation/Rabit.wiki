@@ -16,6 +16,7 @@
 - 우선은 Realm 객체를 사용하는 싱글톤 객체를 (임시로) 만들고, 여기에 접근해서 데이터를 읽고 쓰는 기능을 의도한대로 적용할 수 있는 지 확인
 - 우선 구현한 싱글톤 객체를 Persistence Layer로 간주해서, Repository가 여기에 접근해서 데이터를 추가하고 수정하는 기능을 우선 구현해보도록 함
     
+### Jed
 #### Entity - DTO를 서로 분리
 - Realm에서 사용할 Entity 객체는 아래와 같은 형식이어야 함
 ```swift
@@ -34,4 +35,22 @@ class GoalEntity: Object {
 - 따라서 Persistence Layer에서만 사용할 Entity를 따로 정의하도록 하고, Repository -> ViewModel로 갈 때는 Entity를 DTO, 즉 기존에 사용하던 Model 구조체로 바꿔서 넘겨주는 방식으로 둘을 서로 분리하는 것이 나을 것이라고 판단
     - 하나의 타입이 여러 계층 및 모듈에 모두 의존해야 하면 그만큼 타입 하나를 변경했을 때, 이에 대한 영향을 받는 범위가 너무 넓어지기 때문
     
-### Persistable 프로토콜 구현 및 채택
+### Sol
+#### Persistable 프로토콜 구현 및 채택
+- Repository에서 `**Entity`타입을 받아오거나, ViewModel/Usecase가 Repository에게 Model 타입을 넘겨줄 때, Repository에서는 이를 다음 과정에 맞도록, Model 타입으로, `**Entity`타입으로 변환해야하는 일이 자주 발생함.
+- 이를 위해, Model 타입에서 `**Entity`타입으로, `**Entity`타입에서 Model 타입으로의 변환을 위해 Model 타입이 특정 프로토콜을 채택하고, 해당 프로토콜에서는 각 변환을 위한 초기화생성자/ 메서드를 제공해주도록 함.
+    
+    ```swift
+    import RealmSwift
+    
+    protocol Persistable {
+        associatedtype Entity: RealmSwift.Object
+    
+        init(entity: Entity)
+        func toEntity() -> Entity
+    }
+    ```
+    
+- 해당 프로토콜을 채택한 타입에서는 **`typealias`, `Generic`**을 이용하여 각자가 사용하고자하는 반환 타입, 매개변수 타입을 결정
+    
+    예시)
