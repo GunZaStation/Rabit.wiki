@@ -3,7 +3,7 @@
 - XCode13
 
 ## Library
-- RxSwift, RxCocoa
+- RxSwift, RxCocoa, RxGesture, RxDataSource
 - SnapKit
 - Realm
 - Moya (예정)
