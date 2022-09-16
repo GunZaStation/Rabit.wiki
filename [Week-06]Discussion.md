@@ -31,6 +31,7 @@ func setBackgroundColor(_ color: UIColor?, for state: UIControl.State) {
 #### Sharing state between ViewModels in MVVM
 - ViewModel 간 Stream을 형성하기 위해 사용하는 방법인 `PublishRelay<PublishRelay<someType>>` 을 사용하는게 적절한지 며칠동안 검색해봤는데, 관련 내용이 있어 정리하고자 함.
 - 해당 글에서 제시한 방법은 서비스 계층/ 캐시 계층을 만들어 이를 DI 담당 객체가 소유하고, 여러 뷰모델의 DI 시에 해당 뷰모델에 필요한 데이터를 함께 주입해준다는 내용이었음.
+    
   헷갈렸던 원인이 결국은 **DIContainer의 부재** 때문이었던 것으로 생각됨.. DIContainer가 존재한다면 공유하길 원하는 참조값(PublishRelay)을 소유하고 있다가 공유받는 대상에게 DI해주면 되는데, 따로 DIContainer가 존재하지 않아 PublishRelay를 가지고 있을 객체가 없어 헤멨던 것 같음..
 [[참고 사이트]](https://www.reddit.com/r/swift/comments/ciwdmr/sharing_state_between_viewmodels_in_mvvm_app/)
 
