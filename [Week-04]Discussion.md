@@ -1,4 +1,4 @@
-## 2022-08-23 회의록
+## 220823 회의록📝
 ### 공통 회의 내용
 #### RxGesture 사용 관련
 - 화면에 Gesture Recognizer을 적용해야 하는 상황이 있는데, RxCocoa를 사용한 데이터 바인딩을 이미 많이 사용하기 때문에,
@@ -9,8 +9,10 @@
 - Compositional Layout 관련 코드는 상대적으로 길기 때문에, thread-safe한 싱글톤 Factory 클래스를 만들어서 원하는 레이아웃 인스턴스를 바로 리턴받으면,
   View Controller의 상태가 더욱 깔끔해질 것 같음
     - Compositional Layout 생성 관련 코드가 다른 객체로 옮겨가기 때문
-    
-## 2022-08-24 회의록
+
+---
+
+## 220824 회의록📝
 ### 공통 회의 내용
 #### Realm 적용하기
 - 우선은 Realm 객체를 사용하는 싱글톤 객체를 (임시로) 만들고, 여기에 접근해서 데이터를 읽고 쓰는 기능을 의도한대로 적용할 수 있는 지 확인
@@ -123,7 +125,9 @@ class GoalEntity: Object {
 	    .disposed(by: disposeBag)
 	```
 
-## 2022-08-26 회의록
+---
+
+## 220826 회의록📝
 ### 공통 회의 내용
 #### RealmRepository 이름 변경 및 공통 구조 확정
 - 공통 구조 확장해서 각자 사용할 Repository에서 의존성 주입받아 사용
