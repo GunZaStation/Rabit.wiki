@@ -54,3 +54,22 @@ class GoalEntity: Object {
 - 해당 프로토콜을 채택한 타입에서는 **`typealias`, `Generic`**을 이용하여 각자가 사용하고자하는 반환 타입, 매개변수 타입을 결정
     
     예시)
+    ```swift
+    extension Photo: Persistable {
+        init(entity: PhotoEntity) {
+            self.init(
+                imageData: entity.imageData,
+                date: entity.date,
+                color: entity.color
+            )
+        }
+    
+        func toEntity<T: PhotoEntity>() -> T {
+            return T(
+                imageData: self.imageData,
+                date: self.date,
+                color: self.color
+            )
+        }
+    }
+    ```
