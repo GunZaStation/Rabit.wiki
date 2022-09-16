@@ -73,3 +73,55 @@ class GoalEntity: Object {
         }
     }
     ```
+#### `combineLatest(_:...)` 관련 트러블 슈팅
+
+- 하나의 Observable의 변경으로 인한 트리거로 구독자에게 두 Observable 값을 이용해 변형한 어떤 데이터를 넘겨주려고 했으나, Operator에 대한 이해가 부족하여 먼저 `combineLatest(_:...)` 를 이용함.
+
+- 하지만 이 Operator의 경우에는, 매개변수로 들어온 두 Observable  모두가 트리거 역할을 하게됨.
+	만드려고 했던 로직은, **hexPhotoColor**의 변경이 감지되면 **hexPhotoColor + selectedPhotoData** 두 Observable의 value를 합성해서 **Photo** 타입의 데이터를 만들어 **selectedPhotoData**에게 알려주는 로직이었음.
+
+	```swift
+	let selectedPhotoData: BehaviorSubject<Album.Item> = ...
+	let hexPhotoColor: BehaviorSubject<String> = ...
+	
+	Observable.combineLatest(selectedPhotoData, hexPhotoColor)
+	    .map {
+	        Album.Item(
+	            imageData: $0.imageData,
+	            date: $0.date,
+	            color: $1
+	        )
+	    }
+	    .bind(to: selectedPhotoData)
+	    .disposed(by: disposeBag)
+	```
+
+- 하지만 위와 같이 코드를 작성하니, 구독자인 `selectedPhotoData`의 변경이 다시 해당 바인딩 로직을 트리거하면서 재귀적으로 무한히 바인딩 로직이 작동했음.
+
+- Operator에 대해 더 살펴보다가, 비슷하지만 다른 역할을 하는 `withLatestFrom(_:_:)`에 대해서 알게됐음.
+
+	이 Operator는 하나의 Observable이 트리거 역할을 하지만, 다른 Observable의 value와 합성하여 다른 타입의 데이터를 만들어주는 Operator였음.
+
+	- Marbles 비교
+
+		![withLatestFrom](https://raw.githubusercontent.com/Hansolkkim/Image-Upload/forUpload/img/202209161625892.jpeg)
+
+		![combineLatest](https://raw.githubusercontent.com/Hansolkkim/Image-Upload/forUpload/img/202209161625254.jpeg)
+
+- `withLatestFrom(_:_:)`을 이용해 원했던 동작을 하는 바인딩로직을 완성할 수 있었음.
+
+	```swift
+	hexPhotoColor
+	    .withLatestFrom(selectedPhotoData) {
+	        Album.Item(
+	            imageData: $1.imageData,
+	            date: $1.date,
+	            color: $0
+	        )
+	    }
+	    .bind(to: selectedPhotoColor)
+	    .disposed(by: disposeBag)
+	```
+
+	
+
