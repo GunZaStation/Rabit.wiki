@@ -123,5 +123,103 @@ class GoalEntity: Object {
 	    .disposed(by: disposeBag)
 	```
 
-	
+## 2022-08-26 회의록
+### 공통 회의 내용
+#### RealmRepository 이름 변경 및 공통 구조 확정
+- 공통 구조 확장해서 각자 사용할 Repository에서 의존성 주입받아 사용
+- RealmSwift의 Results 타입 extension하여 구현부도 적용
+- RealmRepository를 추상화해서 Repository가 이에 의존하면 어떨까 생각됨.
+    - SQLite, CoreData 등 다른 로컬 DB로의 마이크레이션이 용이해짐
+    - 테스트 코드를 작성할 경우에는 직접 Realm에 접근할 필요없이 MockRealm을 사용할 수 있음.
+    - 코드 모듈화에 용이
 
+### Jed
+#### BottomSheet 사용하기
+```swift
+import UIKit
+import SnapKit
+
+final class BottomSheet: UIView {
+    
+    private let topBar: UIView = {
+        let view = UIView()
+        view.backgroundColor = .systemGray5
+        view.roundCorners(4)
+        return view
+    }()
+    
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        setupViews()
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    private func setupViews() {
+        
+        addSubview(topBar)
+        topBar.snp.makeConstraints {
+            $0.top.equalToSuperview().offset(10)
+            $0.width.equalToSuperview().multipliedBy(0.5)
+            $0.centerX.equalToSuperview()
+            $0.height.equalTo(8)
+        }
+    }
+}
+
+//시트를 올리고 내리는 동작 수행을 UIView 내부로 책임 이동
+extension BottomSheet {
+
+    func move(upTo topConstraint: CGFloat,
+              duration: CGFloat,
+              animation: @escaping () -> Void,
+              completion: @escaping (Bool) -> Void = { _ in }) {
+        
+				//외부에서 오토레이아웃에 필요한 값 파라미터로 받아서 오토레이아웃 재조정
+        self.snp.remakeConstraints {
+            $0.leading.trailing.bottom.equalToSuperview()
+            $0.top.equalTo(topConstraint)
+        }
+        
+				//애니메이션 실행
+        UIView.animate(
+            withDuration: duration,
+            delay: 0,
+            animations: animation,
+            completion: completion
+        )
+    }
+}
+```
+
+```swift
+func showPeriodSheet() {
+    
+		dimmedView.isHidden = false
+		isModalInPresentation = true
+		
+		periodSheet.move(
+		    upTo: view.bounds.height*0.55,
+		    duration: 0.2,
+		    animation: self.view.layoutIfNeeded
+		)
+}
+    
+func hidePeriodSheet() {
+	  guard let viewModel = viewModel else { return }
+	  
+	  isModalInPresentation = false
+	  periodSheet.move(
+	      upTo: view.bounds.height,
+	      duration: 0.2,
+	      animation: view.layoutIfNeeded
+	  ) { _ in
+				//애니메이션 실행 직후 처리할 액션 정의(completion에 해당)
+				//여기서는 바텀 시트를 아래로 내리는 애니메이션이 끝난 후, 뷰를 dismiss하도록 했음
+	      self.dimmedView.isHidden = true
+	      viewModel.dimmedViewTouched.accept(())
+	  }
+}
+```
