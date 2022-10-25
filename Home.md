@@ -12,3 +12,6 @@
   |4주차|[[Week 04]](https://github.com/GunZaStation/Rabit/wiki/%5BWeek-04%5DDiscussion)|
   |5주차|[[Week 05]](https://github.com/GunZaStation/Rabit/wiki/%5BWeek-05%5DDiscussion)|
   |6주차|[[Week 06]](https://github.com/GunZaStation/Rabit/wiki/%5BWeek-06%5DDiscussion)|
+  |7주차|[[Week 07]](https://github.com/GunZaStation/Rabit/wiki/%5BWeek-07%5DDiscussion)|
+  |8주차|[[Week 07]](https://github.com/GunZaStation/Rabit/wiki/%5BWeek-08%5DDiscussion)|
+  |9주차|[[Week 07]](https://github.com/GunZaStation/Rabit/wiki/%5BWeek-09%5DDiscussion)|
