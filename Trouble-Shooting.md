@@ -185,4 +185,197 @@
 	}
 	```
 
+## 이미지와 메모리 최적화에 대한 고민
+
+- 기존에는 아래와 같은 로직으로 AlbumCollectionView의 Cell과 StyleSelectCollectionView의 Cell 내에 있는 UIImageView에 이미지를 넣었습니다.
+
+	```swift
+	func configure(with photo: Photo) {
+	    let image = UIImage(data: photo.imageData)
 	
+	    thumbnailImageView.image = image
+	}
+	```
+
+	하지만, `Data` 타입을 이용해 UIImage를 렌더링하는 초기화 생성자가 스레드에 상당한 부담을 준다는 사실을 확인(여러 이미지를 보여주는 AlbumView에서 사용 메모리가 120MB까지 튀는 현상이 있었음)하여, 다른 스레드를 사용해 메인 스레드에서의 부담을 줄여주어 메모리 사용량을 개선할 수 있었습니다.
+
+	```swift
+	func configure(with photo: Photo) {
+	    DispatchQueue.global(qos: .userInteractive).async {
+	        let image = UIImage(data: photo.imageData)
+	
+	        DispatchQueue.main.async {
+	            self.thumbnailImageView.image = image
+	        }
+	    }
+	}
+	```
+
+- 하지만 추후 이미지에 Text를 얹어 보여주는 기능을 추가함에 따라 메모리 부담이 다시 늘어났습니다. 
+
+	이미지에 Text를 얹어 보여주는 기능은 아래의 메소드를 사용했습니다.
+
+	```swift
+	extension UIImage {
+	    func overlayText(of photoData: Photo) -> UIImage? {
+	        let text = DateConverter.convertToDateString(date: photo.date)
+	        let textColor = UIColor(hexRGB: photo.color) ?? .clear
+	        let fontSize: CGFloat = 0.1 * self.size.height
+	        let imageSize = CGSize(width: size.width, height: size.height)
+	        let textFont = UIFont(name: photo.style.name, size: fontSize) ?? UIFont(name: Style.none.rawValue, size: fontSize) ?? .systemFont(ofSize: 0)
+	
+	        let attributedString = NSMutableAttributedString(string: text)
+	        attributedString.addAttributes(
+	            [NSAttributedString.Key.font: textFont,
+	             NSAttributedString.Key.foregroundColor: textColor],
+	            range: (text as NSString).range(of: text)
+	        )
+	    
+	        UIGraphicBeginImageContextWithOptions(imageSize, false, 1.0)
+	        self.draw(in: CGRect(origin: .zero, size: imageSize)
+	
+	        let label = UILabel()
+	        label.numberOfLines = 0
+	        label.textAlginment = .center
+	        label.attributedText = attributedString
+	        label.drawText(in: CGRect(origin: .zero, size: imageSize))
+	
+	        let newImage = UIGraphicsGetImageFromCurrentImageContext()
+	        UIGraphicsEndImageContext()
+	
+	        return newImage
+	    }
+	}
+	```
+
+	해당 메소드 내에서 UILabel을 사용하고 있기 때문에 메인 큐 외의 다른 큐로 해당 작업을 보낼 수 없어 메인 큐에서 작업을 진행하도록 했는데,
+
+	UILabel을 사용하지 않고 `NSString.draw(in:)` 메소드를 사용하여 작업을 다른 큐에서 진행하도록 할 수 있어 코드를 아래와 같이 수정했지만 메모리 사용량에 개선이 없었습니다.
+
+	```swift
+	extension UIImage {
+	    func overlayText(of photoData: Photo) -> UIImage? {
+	        let text = DateConverter.convertToDateString(date: photo.date)
+	        let textColor = UIColor(hexRGB: photo.color) ?? .clear
+	        let fontSize: CGFloat = 0.1 * self.size.height
+	        let imageSize = CGSize(width: size.width, height: size.height)
+	        let textFont = UIFont(name: photo.style.name, size: fontSize) ?? UIFont(name: Style.none.rawValue, size: fontSize) ?? .systemFont(ofSize: 0)
+	        let paragraph = NSMutableParagraphStyle()
+	        paragraph.alignment = .center
+	
+	        let attributedString = NSMutableAttributedString(string: text)
+	        attributedString.addAttributes(
+	            [NSAttributedString.Key.font: textFont,
+	             NSAttributedString.Key.foregroundColor: textColor,
+	             NSAttributedString.Key.paragraphStyle: paragraph]
+	            range: (text as NSString).range(of: text)
+	        )
+	    
+	        UIGraphicBeginImageContextWithOptions(imageSize, false, 1.0)
+	        self.draw(in: CGRect(origin: .zero, size: imageSize)
+	
+	        attributedString.draw(in: CGRect(origin: .zero, size: imageSize)) // <--
+	
+	        let newImage = UIGraphicsGetImageFromCurrentImageContext()
+	        UIGraphicsEndImageContext()
+	
+	        return newImage
+	    }
+	}
+	```
+
+	따라서 추후 Photo.Style을 현재 사용하고 있는 글씨체(UIFont) 변경 기능 외에 추가로 여러 모양을 가지는 UIView를 추가할 예정이고, 메모리 개선에 영향이 없었기 때문에 억지로 다른 큐에서 해당 기능을 하도록 할 필요가 없다고 생각하여 처음의 코드를 그대로 사용하기러 결정했습니다.
+
+- 또한, 위의 코드에서 이미지를 렌더링하는 때에 사용한 `UIGraphicsBeginImageContextWithOptions`의 경우 sRGB format의 색영역 사용을 강제한다는 한계가 있어, 
+
+	메모리 사용량 개선을 위해 iOS10부터 사용 가능한(WWDC에서 권장한) `UIGraphicsImageRender`를 사용해 컴파일러가 적절한 색영역을 사용할 수 있도록 하여 메모리 사용을 개선할 수 있을 것이라 판단하여 아래와 같이 코드를 수정했습니다.
+
+	```swift    
+	extension UIImage {
+	    func overlayText(of photoData: Photo) -> UIImage? {
+	        let text = DateConverter.convertToDateString(date: photo.date)
+	        let textColor = UIColor(hexRGB: photo.color) ?? .clear
+	        let fontSize: CGFloat = 0.1 * self.size.height
+	        let imageSize = CGSize(width: size.width, height: size.height)
+	        let textFont = UIFont(name: photo.style.name, size: fontSize) ?? UIFont(name: Style.none.rawValue, size: fontSize) ?? .systemFont(ofSize: 0)
+	
+	        let attributedString = NSMutableAttributedString(string: text)
+	        attributedString.addAttributes(
+	            [NSAttributedString.Key.font: textFont,
+	             NSAttributedString.Key.foregroundColor: textColor],
+	            range: (text as NSString).range(of: text)
+	        )
+	    
+	        let renderer = UIGraphicsImageRenderer(size: imageSize)
+	        return renderer.image { context in
+	            self.draw(in: CGRect(origin: .zero, size: imageSize))
+	
+	            let label = UILabel()
+	            label.numberOfLines = 0
+	            label.textAlignment = .center
+	            label.attributedText = attributedString
+	            label.drawText(in: CGRect(origin: .zero, size: imageSize))
+	        }
+	    }
+	}
+	```
+
+	하지만 해당 메소드에서는 여러 색이 필요한 UIImage도 렌더링하기 때문에 sRGB 색영역을 사용할텐데 컴파일러가 사용할 색 영역을 선택하는 과정에서의 메모리 부하가 발생하여 기존보다 메모리 사용량이 크게 늘어나는 문제가 발생한다고 판단하여 해당 코드 또한 사용하지 않기로 했습니다.
+	| `UIGraphicsBeginImageContextWithOptions` 사용시              | `UIGraphicsImageRenderer` 사용시                             |
+	| ------------------------------------------------------------ | ------------------------------------------------------------ |
+	| ![SS2022-10-20PM09.54.41](https://raw.githubusercontent.com/Hansolkkim/Image-Upload/forUpload/img/202210202210713.jpg) | ![SS2022-10-20PM10.08.07](https://raw.githubusercontent.com/Hansolkkim/Image-Upload/forUpload/img/202210202210834.jpg) |
+	
+- 마지막으로 제가 생각한 개선의 여지는 UIImage를 만들 때 `UIImage(data:)` 초기화 생성자가 아닌, Data에 있는 이미지 정보를 CGImage 단계에서 적절한 크기의 이미지로 Downsampling한 후에 UIImage에 넣어주는 방법입니다. 이미지를 Downsampling 해주는 코드는 아래의 코드를 사용했습니다.
+
+	```swift
+	extension Data {
+	    func toDownsampledImage(pointSize: CGSize, scale: CGFloat) -> UIImage? {
+	        let imageSourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
+        	guard let imageSource = CGImageSourceCreateWithData(self as CFData, imageSourceOptions) else {
+            	return nil
+        	}
+        	let maxDimensionInPixels = Swift.max(pointSize.width, pointSize.height) * scale
+        	let downsampleOptions = [
+	            kCGImageSourceCreateThumbnailFromImageAlways: true,
+	            kCGImageSourceShouldCacheImmediately: true,
+	            kCGImageSourceCreateThumbnailWithTransform: true,
+	            kCGImageSourceThumbnailMaxPixelSize: maxDimensionInPixels
+	        ] as CFDictionary
+
+	        if let downsampledImage = CGImageSourceCreateThumbnailAtIndex(imageSource, 0, downsampleOptions) {
+	            return UIImage(cgImage: downsampledImage)
+	        }
+		
+	        return nil
+	    }
+	}
+	```
+	
+	> 위에서 사용한 downsampleOptions는 아래와 같은 의미를 가집니다.
+	>
+	> 1. `kCGImageSourceCreateThumbnailFromImageAlways`
+	>
+	>     - 원본 이미지 소스 파일에 Thumbnail이 있는지, 원본 이미지에서 Thumbnail을 새로 만들어야하는지를 설정하는 옵션입니다.
+	>
+	>     - 해당 값을 true로 설정하면 `kCGImageSourceThumbnailMaxPixelSize`에 지정된 제한에 따라 full image로부터 Thumbnail을 만들고, `kCGImageSourceThumbnailMaxPixelSize`를 지정하지 않으면 최대 원본 이미지 크기만큼의 Thumbnail을 만듭니다.
+	>
+	> 2. `kCGImageSourceShouldCacheImmediately`
+	>     * Thumbnail 생성을 요청 하는 시점에 Core Graphics에게 이미지 디코딩을 시작하라는 알림을 주는 옵션입니다.
+	>     * false로 설정할 경우(default), 이미지 데이터 객체를 생성할 뿐이니 이미지 소스에 대한 참조만 생성하고, 곧바로 이미지 디코딩을 시작하지 말라는 의미의 옵션입니다.
+	>
+	> 3. `kCGImageSourceThumbnailMaxPixelSize`
+	>
+	>     * Thumbnail의 최대 픽셀을 지정하는 옵션입니다.
+	>
+	> 4. `kCGImageSourceCreateThumbnailWithTransform`
+	>
+	>     - 원본 이미지의 방향 및 종횡비에 따라 Thumbnail을 회전 및 스케일링해야하는지를 설정하는 옵션입니다.
+	>
+	>     - 해당 옵션을 true로 설정함으로써 Core Graphics에게 원본 이미지와 Downsampling된 이미지의 orientation이 같도록 설정할 수 있습니다.
+	
+	위의 코드를 사용한 Downsampling 방법으로 이미지 렌더링으로 인한 메모리 사용량을 개선할 수 있었습니다. 
+	
+	또한 Downsampling된 이미지를 사용할 경우, 메모리가 순간적으로 큰 값으로 튀는 상황도 어느 정도 제어할 수 있었기 때문에 그로 인한 개선도 할 수 있었습니다.
+	| Downsampling 이전                                            | Downsampling 이후                                            |
+	| ------------------------------------------------------------ | ------------------------------------------------------------ |
+	| ![SS2022-10-20PM09.54.41](https://raw.githubusercontent.com/Hansolkkim/Image-Upload/forUpload/img/202210202201675.jpg) | ![SS2022-10-20PM09.48.39](https://raw.githubusercontent.com/Hansolkkim/Image-Upload/forUpload/img/202210202252556.jpg) |
