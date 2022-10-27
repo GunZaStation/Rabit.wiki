@@ -288,7 +288,7 @@
 
 - 또한, 위의 코드에서 이미지를 렌더링하는 때에 사용한 `UIGraphicsBeginImageContextWithOptions`의 경우 sRGB format의 색영역 사용을 강제한다는 한계가 있어, 
 
-	메모리 사용량 개선을 위해 iOS10부터 사용 가능한(WWDC에서 권장한) `UIGraphicsImageRender`를 사용해 컴파일러가 적절한 색영역을 사용할 수 있도록 하여 메모리 사용을 개선할 수 있을 것이라 판단하여 아래와 같이 코드를 수정했습니다.
+	메모리 사용량 개선을 위해 iOS10부터 사용 가능한(WWDC에서 권장한) `UIGraphicsImageRenderer`를 사용해 컴파일러가 적절한 색영역을 사용할 수 있도록 하여 메모리 사용을 개선할 수 있을 것이라 판단하여 아래와 같이 코드를 수정했습니다.
 
 	```swift    
 	extension UIImage {
