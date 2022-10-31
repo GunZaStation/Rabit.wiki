@@ -155,7 +155,7 @@
 
 
 
-## CollectionView Cell의 포커싱 효과로 UX 개선에 대한 고민
+## CollectionView Cell의 포커싱 효과로 UX 개선에 대한 고민 해결
 
 - AlbumView라는 이름에 걸맞게, 보려고 하는 사진이 다른 사진에 비해 좀 더 포커싱되어 보인다면 사용자의 UX가 개선되지 않을까 생각했습니다.
 
