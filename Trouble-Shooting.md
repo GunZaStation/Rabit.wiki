@@ -185,6 +185,170 @@
 	}
 	```
 
+## share 오퍼레이터 활용에 대한 고민
+
+-   AlbumView의 photoImageView에 들어갈 이미지를 위한 `Observable<UIImage>`를 정의하고 사용할 때 처음에는 아래와 같이 사용했습니다.
+
+    ```swift
+    let updatedSelectedPhoto = viewModel.selectedPhoto
+    	.map(\.imageData)
+    	.compactMap(UIImage.init)
+    	.withLatestFrom(viewModel.selectedPhoto) {
+            $0.overlayText(of: $1)
+        }
+    	.compactMap { $0 }
+    
+    updatedSelectedPhoto
+    	.bind(to: photoImageView.rx.image)
+    	.disposed(by: disposeBag)
+    
+    updatedSelectedPhoto
+    	.bind(to: self.resizePhotoImageView(with:))
+    	.disposed(by: disposeBag)
+    ```
+
+-   하지만 위와 같이 하나의 Observable에 대해 2번의 구독을 진행할 경우, 각각 Observable\<UIImage>를 (2번) 생성하여, 메모리에 UIImage 로딩이 불필요하게 2번 발생하고, UIImage 위에 Text를 얹는 오버헤드가 큰 작업이 2번 실행되므로 메모리에 부담이 갈 것으로 예상했습니다.
+
+    -   바라보는 Observable\<UIImage>의 UIImage가 서로 다른 메모리에 할당되어 있음을 확인.
+
+    ![image-20221031150632761](https://raw.githubusercontent.com/Hansolkkim/Image-Upload/forUpload/img/202210311506329.png)
+
+    
+
+-   이를 개선하기 위해 `share()` 오퍼레이터를 활용해 두 구독자가 바라보는 Observable\<UIImage>가 한 번만 생성되도록 하려 했으나, 두 구독자 중 먼저 구독한 구독자만 Event를 방출받는 문제가 발생했습니다.
+
+    ```swift
+    let updatedSelectedPhoto = viewModel.selectedPhoto
+    	.map(\.imageData)
+    	.compactMap(UIImage.init)
+    	.withLatestFrom(viewModel.selectedPhoto) {
+            $0.overlayText(of: $1)
+        }
+    	.compactMap { $0 }
+    	.share() // <-- 코드 추가
+    
+    updatedSelectedPhoto
+    	.bind(to: photoImageView.rx.image)
+    	.disposed(by: disposeBag)
+    
+    updatedSelectedPhoto
+    	.bind(to: self.resizePhotoImageView(with:))
+    	.disposed(by: disposeBag)
+    ```
+
+    
+
+    -   늦게 구독하는 구독자가 구독하기 전에 이벤트 방출이 발생하는 문제 확인.
+
+    ![image-20221031150810196](https://raw.githubusercontent.com/Hansolkkim/Image-Upload/forUpload/img/202210311508280.png)
+
+    -   현재 이슈의 원인을 marbles로 나타낸 그림
+
+    ![image-20221031150923218](https://raw.githubusercontent.com/Hansolkkim/Image-Upload/forUpload/img/202210311509290.png)
+
+-   구독 시점이 차이가 나는 원인을 확인하기 위해 여러 시도를 했지만 확인할 수 없었고, 해당 이슈를 해결하기 위한 3가지의 방법을 생각했습니다.
+
+    1.   `share(replay: 1)`와 같이, share 오퍼레이터의 replay 매개변수를 활용하여, 늦게 구독하더라도 같은 이벤트를 방출받을 수 있도록 하기.
+
+    2.   `didSet`을 가지는 프로퍼티를 VC에 생성하여 해당 프로퍼티에서 두 구독자가 처리하던 일을 처리해주기
+
+         <details>
+             <summary>코드 예시</summary>
+
+
+         ```swift
+         private var image: UIImage = UIImage() {
+         	didSet {
+             	photoImageView.image = image
+             	self.resizePhotoImageView(with: image)
+             }
+         }
+             
+         func bind() {
+             viweModel.selectedPhoto
+             	.map(\.imageData)
+             	.compactMap(UIImage.init)
+             	.withLatestFrom(viewModel.selectedPhoto) {
+             		$0.overlayText(of: $1)
+             	}
+             	.withUnretained(self) { ($0, $1) }
+             	.bind {	viewController, updatedImage in
+             		viewController.image = updatedImage
+             	}
+             	.disposed(by: disposeBag)
+             }
+         }
+         ```
+    </details>
+    
+    3.   share() 오퍼레이터 사용 대신, 처리된 UIImage를 받는 PublishRealy\<UIImage> 프로퍼티를 VC에 생성하고, 해당 프로퍼티에 두 구독자 바인딩하기
+    
+         <details>
+             <summary>코드 예시</summary>
+
+
+         ```swift
+         private let updatedSelectedPhoto = PublishRelay\<UIImage>()
+         
+         func bind() {
+         	viewModel.selectedPhoto
+             	.map(\.imageData)
+             	.compactMap(UIImage.init)
+             	.withLatestFrom(viewModel.selectedPhoto) {
+             		$0.overlayText(of: $1)
+         	    }
+             	.compactMap { $0 }
+             	.bind(to: updatedSelectedPhoto)
+             	.disposed(by: disposeBag)
+         
+             updatedSelectedPhoto
+             	.bind(to: photoImageView.rx.image)
+             	.disposed(by: disposeBag)
+         
+             updatedSelectedPhoto
+             	.withUnretained(self)
+             	.bind { viewController, image in
+             		viewcontroller.resizePhotoImageView(with: image)
+             	}
+             	.disposed(by: disposeBag)
+         }
+         ```
+    </details>
+
+
+​         
+
+-   위 3가지 방법 중 1번 방법을 사용하기러 결정했습니다.
+
+    -   첫 번째 이유는, 구독 시점이 다르다고 원하는 Event를 받을 수 없다는 것이 일시적인 버그일 수도 있고, 기기 또는 환경마다 구독 + 이벤트 방출 시점이 항상 위의 사진과 같다는 보장을 할 수 없다고 판단하여, 해당 Observable에 대한 구독자들은 항상 같은 이벤트를 방출받도록 보장해주는게 필요하다고 생각했기 떄문입니다.
+
+    -   두 번째 이유는, 가벼운 VC가 되기 위해서는 VC가 부가적인 프로퍼티를 최대한 적게 가지고 있는 것이 적절하다고 판단했기 때문입니다.
+
+        2, 3번 방법을 선택하면 하나의 메소드 내에서 사용할 변수임에도 따로 메소드 밖으로 빼내어 VC가 프로퍼티로 가지고 있어야 하고, 이렇게 되면 VC가 불필요한 프로퍼티를 가지고 있게 된다고 보여 1번 방법을 사용하기러 결정했습니다.
+
+-   수정한 코드는 아래와 같습니다.
+
+    ```swift
+    let updatedSelectedPhoto = viewModel.selectedPhoto
+    	.map(\.imageData)
+    	.compactMap(UIImage.init)
+    	.withLatestFrom(viewModel.selectedPhoto) {
+            $0.overlayText(of: $1)
+        }
+    	.compactMap { $0 }
+    	.share(replay: 1)
+    
+    updatedSelectedPhoto
+    	.bind(to: photoImageView.rx.image)
+    	.disposed(by: disposeBag)
+    
+    updatedSelectedPhoto
+    	.bind(to: self.resizePhotoImageView(with:))
+    	.disposed(by: disposeBag)
+    ```
+
+    
+
 ## 이미지와 메모리 최적화에 대한 고민
 
 - 기존에는 아래와 같은 로직으로 AlbumCollectionView의 Cell과 StyleSelectCollectionView의 Cell 내에 있는 UIImageView에 이미지를 넣었습니다.
