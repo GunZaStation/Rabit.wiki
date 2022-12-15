@@ -543,3 +543,224 @@
 	| Downsampling 이전                                            | Downsampling 이후                                            |
 	| ------------------------------------------------------------ | ------------------------------------------------------------ |
 	| ![SS2022-10-20PM09.54.41](https://raw.githubusercontent.com/Hansolkkim/Image-Upload/forUpload/img/202210202201675.jpg) | ![SS2022-10-20PM09.48.39](https://raw.githubusercontent.com/Hansolkkim/Image-Upload/forUpload/img/202210202252556.jpg) |
+
+
+
+## 비동기로 동작하는 로직에 대한 테스트와 관련된 고민
+
+1.   RxSwift의 Observable에 대한 테스트-1
+
+     -   RxSwift를 이용하면 개발자가 직접 바인딩 로직이 실행될 Queue를 지정해줄 수 있지만,
+
+         
+
+         매우 많은 수의 Observable들의 바인딩 로직을 테스트할 때마다 동작하는 Queue를 추적해 테스트 결과를 확인하기 어려울 뿐 더러,
+
+         
+
+         비동기 동작을 테스트하는 테스트 코드 작성 시에 `wait(for:timeout:)` 메소드를 사용하게 된다면 `timeout` 매개변수에 필요한 값은 테스트 환경마다 달라지기 때문에 정확한 시간을 지정할 수 없습니다.
+
+     -   따라서 `RxTest`라이브러리에 있는 `TestScheduler`를 사용해 바인딩 로직들이 최대한 **동기적**으로 동작하도록 했습니다.
+
+     -   AlbumViewModel에 있는 `requestAlbumData: PublishRelay<Void>`가 이벤트를 방출할 때 AlbumRepository의 `fetchAlbumData()` 메소드가 호출되는 과정에 대한 유닛 테스트를 예로 들어보겠습니다.
+
+         
+
+         이 경우, 테스트 클래스에서 정의한 TimeScheduler에서 방출하는 이벤트를 AlbumViewModel의 `requestAlbumData` 프로퍼티가 받게 되고, 
+
+         
+
+         이 때의 AlbumRepository의 `fetchAlbumData()`의 호출 여부를 판단하기 위해 아래와 같은 테스트 코드를 작성했습니다.
+
+         
+
+         ```swift
+         func testRequestAlbumData() {
+             // when
+             scheduler.createColdObservable([
+                 .next(10, ())
+             ])
+             .bind(to: sut.requestAlbumData)
+             .disposed(by: disposeBag)
+             
+             // then
+             scheduler.start()
+             XCTassertEqual(repository.fetchAlbumCallCount, 1)
+         }
+         ```
+
+         
+
+         TestScheduler에서 이벤트를 방출하고 이를 `requestAlbumData`가 받게 되는 로직을 짜놓고 `TestScheduler.start()` 메소드를 이용해 앞서 정의된 이벤트 방출 로직이 모두 실행되도록 한 후에, 
+
+         
+
+         `fetchAlbumCallCount()` 메소드의 호출 횟수를 저장하는 `fetchAlbumCallCount` 프로퍼티의 값을 확인하여 원하는 유닛 테스트를 할 수 있었습니다.
+
+         
+
+     -   여기서 사용되는 `TestScheduler.start()` 메소드는 아래와 같이 정의되어 있습니다.
+
+         
+
+         ```swift
+         public func start() {
+             MainScheduler.ensureExecutingOnScheduler()
+             
+             if self.running {
+                 return
+             }
+             
+             self.running = true
+             repeat {
+                 guard let next = self.findNext() else {
+                     break
+                 }
+                 
+                 if self.converter.compareVirtualTime(next.time, self.clock).greaterThan {
+                     self.currentClock = next.time
+                 }
+                 
+                 next.invoke()
+                 self.schedulerQueue.remove(next)
+             } while self.running
+             
+             self.running = false
+         }
+         ```
+
+         
+
+         여기서 `guard let next = self.findNext()...`  부분에 Break를 걸고 테스트 코드를 디버깅해보면, `next.invoke()` 가 호출되면 `bind(onNext:)`에 해당하는 클로저가 호출되는 것을 확인할 수 있었고,
+
+         
+
+         `repeat-while`문을 통해 `next`가 nil이 될 때까지 계속해서 반복문이 실행되기 때문에 TestScheduler의 동작이 **동기적**으로 이루어짐을 확인할 수 있었습니다.
+
+         
+
+2.   RxSwift의 Observable에 대한 테스트-2
+
+     -   앞서 보여드린 예시는 메소드의 실행 여부를 Int 타입의 프로퍼티를 이용해 확인하는 예시였지만, 
+
+         
+
+         Observable의 바인딩 로직 결과가 또다른 바인딩 로직을 실행시키는 경우에 대한 테스트는 `RxNimble` 라이브러리를 사용했습니다.
+
+     -   마찬가지로 RxTest의 TestScheduler를 사용했을 때, 테스트 결과가 되는 Observable이 방출하는 Event를 확인하기 위해 RxNimble의 `expect()` 메소드를 사용했습니다.
+
+     -   PhotoEditViewModel에 있는 `selectedPhotoData: BehaviorRelay<Photo>` 프로퍼티가 이벤트를 방출하면
+
+         
+
+         그 결과로 PhotoEditViewModel의 `saveButtonState: BehaviorRelay<Bool>` 프로퍼티가 방출하는 이벤트가 변경됩니다.
+
+         
+
+         이를 테스트하기 위해 아래와 같은 테스트 코드를 작성했습니다.
+
+         
+
+         ```swift
+         func testSelectedPhotoData() {
+             // when
+             scheduler.createColdObservable([
+                 .next(10, Photo())
+             ])
+             .bind(to: sut.selectedPhotoData)
+             .disposed(by: disposeBag)
+             
+             // then
+             expect(self.sut.saveButtonState)
+                 .events(
+                     scheduler: self.scheduler,
+                     disposeBag: self.disposeBag
+                 )
+                 .to(equal([
+                     .next(0, false),
+                     .next(10, true)
+                 ]))
+         }
+         ```
+
+         
+
+         동일한 TimeScheduler를 사용했을 때, 
+
+         
+
+         `selectedPhotoData` 프로퍼티가 이벤트를 방출하는 시점에 `saveButtonState` 프로퍼티에서 새로운 이벤트를 방출하게 되는 것을 RxNimble과 RxTest 라이브러리를 이용해 동기적으로 검증할 수 있었습니다.
+
+         
+
+3.   `Void` 타입 이벤트를 방출하는 Observable에 대한 테스트
+
+     -   `RxNimble` 라이브러리를 사용해 검증할 경우, Void 타입의 이벤트를 방출하는 Observable은  `expect()` 메소드를 사용해 검증하는 것이 불가능했습니다.
+
+     -   이 문제를 해결하기 위해 Void 타입의 Observable의 Set 횟수를 카운트하는 새로운 Observable을 이용했습니다.
+
+     -   PhotoEditViewModel의 `backButtonTouched: PublishRelay<Void>`  프로퍼티가 이벤트를 방출하면 
+
+         
+
+         PhotoEditNavigation의 `didTapBackButton: PublishRelay<Void>` 이 방출하는 이벤트가 변경됩니다.
+
+         
+
+         이를 테스트하기 위해 PhotoEditNavigation의 Mock 객체 내에 `didTapBackButton` 프로퍼티가 이벤트를 방출하는 횟수를 저장하기 위한 새로운 프로퍼티를 아래와 같이 추가했습니다.
+
+         
+
+         ```swift
+         final class PhotoEditNavigationMock: PhotoEditNavigation {
+             ...
+             var didTapBackButton: PublishRelay<Void> = .init()
+             var didTapBackButtonSetCount = BehaviorRelay<Int>(value: 0)
+             ...
+             
+             init() {
+                 didTapBackButton
+                 	.withUnretained(self)
+         	        .map { navigation, _ in
+         				let prevValue = navigation.didTapBackButtonSetCount.value
+                           
+         				return prevValue + 1
+                     }
+                 	.bind(to: didTapBackButtonSetCount)
+                 	.disposed(by: disposeBag)
+                 ...
+             }
+         }
+         ```
+
+         
+
+         그리고 위에서 새로 생성한 프로퍼티를 이용해 앞서 말한 경우에 대한 테스트 로직을 아래와 같이 작성했습니다.
+
+         
+
+         ```swift
+         func testBackButtonTouched() throws {
+             // when
+             scheduler.createColdObservable([
+                 .next(10, ()),
+                 .next(20, ())
+             ])
+             .bind(to: sut.backButtonTouched)
+             .disposed(by: disposeBag)
+             
+             // then
+             expect(self.navigation.didTapBackButtonSetCount)
+                 .events(
+                     scheduler: self.scheduler,
+                     disposeBag: self.disposeBag
+                 )
+                 .to(equal([
+                     .next(0, 0),
+                     .next(10, 1),
+                     .next(20, 2)
+                 ]))
+         }
+         ```
+
+         
